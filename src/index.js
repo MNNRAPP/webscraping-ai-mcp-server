@@ -6,6 +6,8 @@ import { z } from 'zod';
 import axios from 'axios';
 import dotenv from 'dotenv';
 import PQueue from 'p-queue';
+import { HttpsProxyAgent } from 'https-proxy-agent';
+import { getProxyForUrl } from 'proxy-from-env';
 
 dotenv.config();
 
@@ -35,9 +37,15 @@ class WebScrapingAIClient {
       throw new Error('WebScraping.AI API key is required');
     }
 
+    // axios forwards HTTPS requests to an HTTP proxy as plaintext absolute-URI
+    // requests, exposing api_key and custom_proxy in the query string. Disable
+    // its proxy handling and tunnel through any environment proxy with CONNECT.
+    const proxyUrl = getProxyForUrl(baseUrl);
     this.client = axios.create({
       baseURL: baseUrl,
       timeout: timeout,
+      proxy: false,
+      ...(proxyUrl && { httpsAgent: new HttpsProxyAgent(proxyUrl) }),
       headers: {
         'Content-Type': 'application/json',
         'Accept': 'application/json',
