@@ -5,9 +5,40 @@ import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js'
 import { z } from 'zod';
 import axios from 'axios';
 import dotenv from 'dotenv';
+import fs from 'node:fs';
+import https from 'node:https';
 import PQueue from 'p-queue';
 
-dotenv.config();
+// The .env file may come from an untrusted working directory, so only the
+// server's own documented settings are taken from it. Variables such as
+// HTTPS_PROXY or NODE_TLS_REJECT_UNAUTHORIZED must never be applied from it.
+const ENV_FILE_KEYS = [
+  'WEBSCRAPING_AI_API_KEY',
+  'WEBSCRAPING_AI_CONCURRENCY_LIMIT',
+  'WEBSCRAPING_AI_DEFAULT_PROXY_TYPE',
+  'WEBSCRAPING_AI_DEFAULT_JS_RENDERING',
+  'WEBSCRAPING_AI_DEFAULT_TIMEOUT',
+  'WEBSCRAPING_AI_DEFAULT_JS_TIMEOUT',
+];
+
+function loadEnvFile(filePath = '.env') {
+  let parsed;
+  try {
+    parsed = dotenv.parse(fs.readFileSync(filePath));
+  } catch (error) {
+    if (error.code === 'ENOENT') {
+      return;
+    }
+    throw error;
+  }
+  for (const key of ENV_FILE_KEYS) {
+    if (process.env[key] === undefined && parsed[key] !== undefined) {
+      process.env[key] = parsed[key];
+    }
+  }
+}
+
+loadEnvFile();
 
 // Environment variables
 const WEBSCRAPING_AI_API_KEY = process.env.WEBSCRAPING_AI_API_KEY || '';
@@ -38,6 +69,10 @@ class WebScrapingAIClient {
     this.client = axios.create({
       baseURL: baseUrl,
       timeout: timeout,
+      // Requests carry the API key, so they go straight to the vendor with
+      // certificate checks on, regardless of proxy or TLS environment variables.
+      proxy: false,
+      httpsAgent: new https.Agent({ rejectUnauthorized: true }),
       headers: {
         'Content-Type': 'application/json',
         'Accept': 'application/json',
