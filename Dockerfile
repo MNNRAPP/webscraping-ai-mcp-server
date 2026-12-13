@@ -1,4 +1,7 @@
-FROM node:18-alpine
+# Node 24 bundles OpenSSL 3.5+, whose default TLS 1.3 groups include the
+# hybrid post-quantum X25519MLKEM768 key exchange. The API key travels in the
+# request URL, so do not move this image back to a release with an older OpenSSL.
+FROM node:24-alpine
 
 WORKDIR /app
 
