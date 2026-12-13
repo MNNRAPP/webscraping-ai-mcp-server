@@ -8,8 +8,9 @@ COPY package*.json ./
 # Install only production dependencies
 RUN npm ci --only=production
 
-# Copy source files
-COPY . .
+# Copy only the application source; the API key must be supplied at runtime
+# (e.g. docker run -e WEBSCRAPING_AI_API_KEY), never baked into the image.
+COPY src ./src
 
 # Set environment variables
 ENV NODE_ENV=production
